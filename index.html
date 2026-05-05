@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NCF SIGNAL BOT - Authentication</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- ✅ Firebase Compat SDK (v9 compat — সবচেয়ে সহজ) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<style>
+  :root {
+    --bg-deep: #020408;
+    --bg-card: rgba(8, 14, 28, 0.92);
+    --neon-blue: #00d4ff;
+    --neon-cyan: #00ffea;
+    --neon-purple: #7b2fff;
+    --text-primary: #e8f4ff;
+    --text-muted: rgba(180,210,255,0.55);
+    --border-glow: rgba(0,212,255,0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; font-family: 'Rajdhani', sans-serif; background: var(--bg-deep); overflow: hidden; }
+
+  .bg-canvas {
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(123,47,255,0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 80% 90%, rgba(0,212,255,0.15) 0%, transparent 60%),
+      #020408;
+  }
+  .grid-overlay {
+    position: fixed; inset: 0; z-index: 0;
+    background-image: linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .scanline { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px); }
+  .particles { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .particle { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: var(--neon-cyan); animation: floatUp linear infinite; opacity: 0; }
+  @keyframes floatUp { 0%{transform:translateY(100vh) scale(0);opacity:0} 10%{opacity:0.8} 90%{opacity:0.3} 100%{transform:translateY(-20px) scale(1);opacity:0} }
+
+  .wrapper { position: relative; z-index: 10; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px; }
+
+  .logo-section { text-align: center; margin-bottom: 36px; animation: slideDown 0.8s cubic-bezier(0.34,1.56,0.64,1) both; }
+  @keyframes slideDown { from{opacity:0;transform:translateY(-40px) scale(0.9)} to{opacity:1;transform:translateY(0) scale(1)} }
+
+  .logo-icon { width: 72px; height: 72px; margin: 0 auto 16px; position: relative; }
+  .logo-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple)) border-box; -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0); -webkit-mask-composite: destination-out; mask-composite: exclude; animation: rotateSlow 6s linear infinite; }
+  @keyframes rotateSlow { to{transform:rotate(360deg)} }
+  .logo-inner { position: absolute; inset: 8px; background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(123,47,255,0.2)); border-radius: 50%; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px); border: 1px solid rgba(0,212,255,0.3); }
+  .logo-inner svg { width: 30px; height: 30px; }
+
+  .brand-name { font-family: 'Orbitron', monospace; font-size: 28px; font-weight: 900; letter-spacing: 4px; background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-blue) 40%, var(--neon-purple) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; filter: drop-shadow(0 0 20px rgba(0,212,255,0.4)); }
+  .brand-sub { font-size: 11px; font-weight: 500; letter-spacing: 6px; color: var(--text-muted); margin-top: 6px; text-transform: uppercase; }
+  .version-badge { display: inline-flex; align-items: center; gap: 5px; background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.3); border-radius: 20px; padding: 3px 12px; font-size: 10px; font-family: 'Orbitron', monospace; color: var(--neon-cyan); letter-spacing: 2px; margin-top: 10px; }
+  .version-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--neon-cyan); animation: blink 1.5s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  .auth-card { width: 100%; max-width: 360px; background: var(--bg-card); border: 1px solid var(--border-glow); border-radius: 24px; padding: 32px 28px; backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px); box-shadow: 0 0 0 1px rgba(0,212,255,0.08), 0 20px 60px rgba(0,0,0,0.6), 0 0 80px rgba(0,212,255,0.06), inset 0 1px 0 rgba(255,255,255,0.06); animation: cardRise 0.9s cubic-bezier(0.34,1.56,0.64,1) 0.2s both; position: relative; overflow: hidden; }
+  @keyframes cardRise { from{opacity:0;transform:translateY(40px) scale(0.95)} to{opacity:1;transform:translateY(0) scale(1)} }
+  .card-shimmer { position: absolute; top: 0; left: -100%; width: 60%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent); animation: shimmer 4s ease-in-out infinite 1s; pointer-events: none; }
+  @keyframes shimmer { 0%{left:-100%} 100%{left:200%} }
+
+  .card-title { font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 600; letter-spacing: 3px; color: var(--text-primary); text-align: center; margin-bottom: 24px; text-transform: uppercase; }
+
+  .device-box { background: rgba(0,212,255,0.04); border: 1px solid rgba(0,212,255,0.2); border-radius: 14px; padding: 18px 20px; margin-bottom: 8px; position: relative; overflow: hidden; cursor: pointer; transition: border-color 0.3s, box-shadow 0.3s; }
+  .device-box:hover { border-color: rgba(0,212,255,0.5); box-shadow: 0 0 20px rgba(0,212,255,0.1); }
+  .device-box::before { content: ''; position: absolute; top: 0; left: 0; width: 3px; height: 100%; background: linear-gradient(180deg, var(--neon-cyan), var(--neon-purple)); border-radius: 3px 0 0 3px; }
+  .device-label { font-size: 10px; letter-spacing: 3px; color: var(--neon-cyan); font-family: 'Orbitron', monospace; margin-bottom: 6px; text-transform: uppercase; }
+  .device-id-text { font-family: 'Orbitron', monospace; font-size: 16px; font-weight: 700; color: var(--text-primary); letter-spacing: 2px; word-break: break-all; }
+  .copy-hint { font-size: 10px; color: var(--text-muted); margin-top: 5px; letter-spacing: 1px; }
+
+  .input-group { margin: 16px 0; }
+  .input-label { font-size: 10px; letter-spacing: 3px; color: var(--neon-purple); font-family: 'Orbitron', monospace; margin-bottom: 8px; display: block; text-transform: uppercase; }
+  .input-field { width: 100%; background: rgba(123,47,255,0.06); border: 1px solid rgba(123,47,255,0.3); border-radius: 12px; padding: 14px 16px; font-family: 'Orbitron', monospace; font-size: 14px; font-weight: 600; color: var(--text-primary); letter-spacing: 3px; text-align: center; outline: none; transition: border-color 0.3s, box-shadow 0.3s; text-transform: uppercase; -webkit-appearance: none; }
+  .input-field::placeholder { color: rgba(180,180,255,0.3); letter-spacing: 2px; font-size: 12px; }
+  .input-field:focus { border-color: var(--neon-purple); background: rgba(123,47,255,0.1); box-shadow: 0 0 20px rgba(123,47,255,0.2); }
+
+  .btn-request { width: 100%; padding: 16px 24px; border: none; border-radius: 14px; background: linear-gradient(135deg, var(--neon-purple), var(--neon-blue), var(--neon-cyan)); position: relative; overflow: hidden; cursor: pointer; transition: transform 0.2s, opacity 0.3s; margin-top: 8px; -webkit-appearance: none; }
+  .btn-request:active { transform: scale(0.97); }
+  .btn-request:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-content { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700; letter-spacing: 3px; color: #fff; text-transform: uppercase; }
+
+  .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.2); transform: scale(0); animation: rippleAnim 0.6s ease-out; pointer-events: none; z-index: 3; }
+  @keyframes rippleAnim { to{transform:scale(4);opacity:0} }
+
+  .note-box { display: flex; align-items: flex-start; gap: 10px; background: rgba(255,215,0,0.04); border: 1px solid rgba(255,215,0,0.15); border-radius: 12px; padding: 12px 14px; margin-top: 14px; }
+  .note-text { font-size: 12px; color: rgba(255,220,100,0.7); line-height: 1.6; }
+  .note-text strong { color: rgba(255,220,100,0.95); }
+
+  .toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%) translateY(-20px); background: rgba(8,20,40,0.95); border: 1px solid var(--neon-cyan); border-radius: 30px; padding: 10px 24px; font-family: 'Orbitron', monospace; font-size: 11px; letter-spacing: 2px; color: var(--neon-cyan); z-index: 100; opacity: 0; transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1); pointer-events: none; white-space: nowrap; box-shadow: 0 0 20px rgba(0,212,255,0.3); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .status-badge { text-align: center; padding: 10px; font-family: 'Orbitron', monospace; font-size: 11px; letter-spacing: 2px; border-radius: 10px; margin-top: 12px; display: none; }
+  .status-badge.pending { display: block; color: rgba(255,165,0,0.8); background: rgba(255,165,0,0.08); border: 1px solid rgba(255,165,0,0.2); }
+  .status-badge.approved { display: block; color: rgba(0,255,136,0.9); background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.3); }
+
+  .footer { margin-top: 28px; text-align: center; animation: fadeUp 1s ease 0.6s both; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .footer-text { font-size: 11px; color: var(--text-muted); letter-spacing: 2px; }
+  .footer-brand { font-family: 'Orbitron', monospace; font-size: 11px; color: rgba(0,212,255,0.4); letter-spacing: 3px; }
+
+  .pending-ring { width: 50px; height: 50px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--neon-cyan); border-right-color: var(--neon-purple); animation: spin 1s linear infinite; margin: 12px auto; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .loading-state { display: none; text-align: center; }
+  .loading-state.show { display: block; }
+  .loading-text { font-family: 'Orbitron', monospace; font-size: 11px; letter-spacing: 2px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<div class="bg-canvas"></div>
+<div class="grid-overlay"></div>
+<div class="scanline"></div>
+<div class="particles" id="particles"></div>
+<div class="toast" id="toast"></div>
+
+<div class="wrapper">
+  <div class="logo-section">
+    <div class="logo-icon">
+      <div class="logo-ring"></div>
+      <div class="logo-inner">
+        <svg viewBox="0 0 24 24" fill="none">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" stroke="url(#lg1)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs><linearGradient id="lg1" x1="2" y1="12" x2="22" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#00ffea"/><stop offset="100%" stop-color="#7b2fff"/></linearGradient></defs>
+        </svg>
+      </div>
+    </div>
+    <div class="brand-name">NCF SIGNAL</div>
+    <div class="brand-sub">Quantum Prediction Engine</div>
+    <div class="version-badge"><span class="version-dot"></span> V 1.0</div>
+  </div>
+
+  <div class="auth-card">
+    <div class="card-shimmer"></div>
+    <div class="card-title">⬡ Device Authentication</div>
+
+    <div class="device-box" onclick="copyDeviceId()" title="Tap to copy">
+      <div class="device-label">Your Device ID</div>
+      <div class="device-id-text" id="deviceIdDisplay">LOADING...</div>
+      <div class="copy-hint">Tap to copy</div>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">Access Code (Optional)</label>
+      <input type="text" class="input-field" id="accessCode" placeholder="ENTER CODE" maxlength="20" autocomplete="off" spellcheck="false">
+    </div>
+
+    <button class="btn-request" id="sendBtn" onclick="sendRequest(event)">
+      <div class="btn-content">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        SEND ACCESS REQUEST
+      </div>
+    </button>
+
+    <div class="loading-state" id="loadingState">
+      <div class="pending-ring"></div>
+      <div class="loading-text">CONNECTING TO SERVER...</div>
+    </div>
+
+    <div class="status-badge" id="statusBadge"></div>
+
+    <div class="note-box">
+      <span style="font-size:16px">🔐</span>
+      <div class="note-text">After <strong>admin approval</strong>, you will be <strong>auto-logged in for 30 days</strong>. No password required.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footer-text">Developed by</div>
+    <div class="footer-brand">NCF TEAM</div>
+  </div>
+</div>
+
+<script>
+  // ════════════════════════════════════════════════════════════════
+  // 🔧 FIREBASE CONFIG — Firebase Console থেকে copy করো
+  // ════════════════════════════════════════════════════════════════
+  const firebaseConfig = {
+    apiKey: "AIzaSyA92WP2F_oNOOnmscx_sjNwINL1XWTtLoc",
+    authDomain: "signallllbottt.firebaseapp.com",
+    projectId: "signallllbottt",
+    storageBucket: "signallllbottt.firebasestorage.app",
+    messagingSenderId: "1004204539865",
+    appId: "1:1004204539865:web:92fe63e261b8a87b27a3c8"
+  };
+  // ════════════════════════════════════════════════════════════════
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+  const auth = firebase.auth();
+
+  // ── Device ID ──
+  function generateDeviceId() {
+    const key = 'ncf_device_id';
+    let id = localStorage.getItem(key);
+    if (!id) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      let suffix = '';
+      for (let i = 0; i < 12; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+      id = 'NCF-' + suffix;
+      localStorage.setItem(key, id);
+    }
+    return id;
+  }
+
+  const DEVICE_ID = generateDeviceId();
+  document.getElementById('deviceIdDisplay').textContent = DEVICE_ID;
+
+  // ── Particles ──
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 25; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `left:${Math.random()*100}%;animation-duration:${6+Math.random()*10}s;animation-delay:${Math.random()*10}s;background:${Math.random()>0.5?'#00ffea':'#7b2fff'};`;
+    container.appendChild(p);
+  }
+
+  // ── Copy ──
+  function copyDeviceId() {
+    navigator.clipboard.writeText(DEVICE_ID).then(() => showToast('📋 COPIED')).catch(() => showToast('📋 COPIED'));
+  }
+
+  // ── Toast ──
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  // ── Send Request to Firebase ──
+  async function sendRequest(e) {
+    const btn = document.getElementById('sendBtn');
+    const loading = document.getElementById('loadingState');
+
+    // Ripple
+    const rect = btn.getBoundingClientRect();
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple';
+    const size = Math.max(rect.width, rect.height);
+    ripple.style.cssText = `width:${size}px;height:${size}px;top:${e.clientY-rect.top-size/2}px;left:${e.clientX-rect.left-size/2}px`;
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 700);
+
+    btn.disabled = true;
+    loading.classList.add('show');
+
+    try {
+      // Anonymous sign-in
+      await auth.signInAnonymously();
+
+      // Check already pending/approved
+      const existing = await db.collection('requests').where('deviceId', '==', DEVICE_ID).get();
+      if (!existing.empty) {
+        const doc = existing.docs[0].data();
+        if (doc.status === 'approved') {
+          redirectToDashboard();
+          return;
+        }
+        if (doc.status === 'pending') {
+          showStatus('pending', '⏳ REQUEST PENDING — AWAITING ADMIN APPROVAL');
+          btn.style.display = 'none';
+          startApprovalListener();
+          return;
+        }
+      }
+
+      const accessCode = document.getElementById('accessCode').value.trim().toUpperCase();
+
+      // Save request to Firestore
+      await db.collection('requests').add({
+        deviceId: DEVICE_ID,
+        accessCode: accessCode || null,
+        status: 'pending',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        userAgent: navigator.userAgent.substring(0, 100)
+      });
+
+      loading.classList.remove('show');
+      btn.style.display = 'none';
+      showStatus('pending', '✅ REQUEST SENT — AWAITING ADMIN APPROVAL');
+      showToast('✅ REQUEST SUBMITTED');
+
+      // Listen for approval
+      startApprovalListener();
+
+    } catch (err) {
+      console.error(err);
+      loading.classList.remove('show');
+      btn.disabled = false;
+      showToast('❌ ERROR: ' + err.message);
+    }
+  }
+
+  // ── Listen for approval in real-time ──
+  function startApprovalListener() {
+    db.collection('approved').doc(DEVICE_ID)
+      .onSnapshot(doc => {
+        if (doc.exists && doc.data().active === true) {
+          showStatus('approved', '🟢 ACCESS GRANTED! REDIRECTING...');
+          setTimeout(redirectToDashboard, 2000);
+        }
+      });
+  }
+
+  // ── Redirect ──
+  function redirectToDashboard() {
+    localStorage.setItem('ncf_approved', '1');
+    window.location.href = 'ncf-dashboard.html'; // আপনার dashboard URL
+  }
+
+  function showStatus(type, msg) {
+    const badge = document.getElementById('statusBadge');
+    badge.className = 'status-badge ' + type;
+    badge.textContent = msg;
+    const loading = document.getElementById('loadingState');
+    loading.classList.remove('show');
+  }
+
+  // ── On page load: check if already approved ──
+  (async function init() {
+    try {
+      await auth.signInAnonymously();
+      const doc = await db.collection('approved').doc(DEVICE_ID).get();
+      if (doc.exists && doc.data().active === true) {
+        redirectToDashboard();
+        return;
+      }
+
+      // Check if pending
+      const existing = await db.collection('requests').where('deviceId', '==', DEVICE_ID).where('status', '==', 'pending').get();
+      if (!existing.empty) {
+        document.getElementById('sendBtn').style.display = 'none';
+        showStatus('pending', '⏳ REQUEST PENDING — AWAITING ADMIN APPROVAL');
+        startApprovalListener();
+      }
+    } catch(e) {
+      console.log('Init check:', e.message);
+    }
+  })();
+</script>
+</body>
+</html>

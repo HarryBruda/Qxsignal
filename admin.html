@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NCF ADMIN — Control Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Firebase Compat SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<style>
+  :root {
+    --bg: #010306; --bg-card: rgba(5,10,22,0.95);
+    --neon-cyan: #00d4ff; --neon-green: #00ff88; --neon-red: #ff2d5a;
+    --neon-orange: #ff8c00; --neon-purple: #7b2fff;
+    --text-primary: #ddeeff; --text-muted: rgba(150,190,230,0.5);
+    --border: rgba(0,212,255,0.15);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { font-family:'Rajdhani',sans-serif; background:var(--bg); color:var(--text-primary); }
+  body { min-height:100vh; overflow-x:hidden; }
+
+  .bg-layer { position:fixed; inset:0; z-index:0; background: radial-gradient(ellipse 60% 50% at 0% 0%, rgba(123,47,255,0.12) 0%,transparent 60%), radial-gradient(ellipse 50% 60% at 100% 100%, rgba(0,212,255,0.1) 0%,transparent 60%), #010306; }
+  .grid { position:fixed; inset:0; z-index:0; background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px); background-size:48px 48px; }
+
+  /* LOGIN */
+  #loginScreen { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(1,3,6,0.98); backdrop-filter:blur(20px); }
+  .login-box { width:100%; max-width:340px; background:rgba(5,10,22,0.98); border:1px solid rgba(0,212,255,0.2); border-radius:20px; padding:36px 28px; box-shadow:0 0 60px rgba(0,0,0,0.8); animation:riseUp .7s cubic-bezier(0.34,1.56,0.64,1) both; }
+  @keyframes riseUp { from{opacity:0;transform:translateY(30px) scale(0.95)} to{opacity:1;transform:translateY(0) scale(1)} }
+  .login-logo { text-align:center; margin-bottom:28px; }
+  .login-logo-text { font-family:'Orbitron',monospace; font-size:20px; font-weight:900; letter-spacing:4px; background:linear-gradient(135deg,#00ffea,#00d4ff,#7b2fff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; filter:drop-shadow(0 0 15px rgba(0,212,255,0.4)); }
+  .login-sub { font-size:11px; letter-spacing:4px; color:var(--text-muted); margin-top:4px; }
+  .login-field { width:100%; background:rgba(0,212,255,0.04); border:1px solid var(--border); border-radius:10px; padding:13px 16px; font-family:'JetBrains Mono',monospace; font-size:14px; color:var(--text-primary); outline:none; margin-bottom:12px; transition:border-color .3s; -webkit-appearance:none; }
+  .login-field:focus { border-color:var(--neon-cyan); box-shadow:0 0 15px rgba(0,212,255,0.15); }
+  .login-btn { width:100%; padding:14px; border:none; border-radius:10px; background:linear-gradient(135deg,var(--neon-purple),var(--neon-cyan)); font-family:'Orbitron',monospace; font-size:12px; font-weight:700; letter-spacing:3px; color:#fff; cursor:pointer; -webkit-appearance:none; transition:transform .2s; }
+  .login-btn:active { transform:scale(0.97); }
+  .login-err { font-size:11px; color:var(--neon-red); text-align:center; margin-top:10px; letter-spacing:1px; min-height:16px; }
+
+  /* MAIN */
+  #mainPanel { display:none; position:relative; z-index:10; min-height:100vh; }
+
+  .header { position:sticky; top:0; z-index:50; background:rgba(1,3,6,0.9); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); padding:14px 20px; display:flex; align-items:center; justify-content:space-between; }
+  .header-left { display:flex; align-items:center; gap:12px; }
+  .header-logo { font-family:'Orbitron',monospace; font-size:14px; font-weight:900; letter-spacing:3px; background:linear-gradient(135deg,#00ffea,#7b2fff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .header-badge { font-size:9px; letter-spacing:2px; color:var(--neon-cyan); background:rgba(0,212,255,0.1); border:1px solid rgba(0,212,255,0.25); border-radius:20px; padding:3px 10px; font-family:'Orbitron',monospace; }
+  .live-dot { width:8px; height:8px; border-radius:50%; background:var(--neon-green); box-shadow:0 0 8px var(--neon-green); animation:blink 1.5s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  .logout-btn { background:rgba(255,45,90,0.1); border:1px solid rgba(255,45,90,0.3); border-radius:8px; padding:7px 14px; font-family:'Orbitron',monospace; font-size:10px; letter-spacing:2px; color:var(--neon-red); cursor:pointer; -webkit-appearance:none; }
+
+  .stats-bar { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; padding:20px; }
+  .stat-card { background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:16px 14px; text-align:center; position:relative; overflow:hidden; backdrop-filter:blur(20px); }
+  .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--accent-color,var(--neon-cyan)); }
+  .stat-num { font-family:'Orbitron',monospace; font-size:24px; font-weight:700; color:var(--accent-color,var(--neon-cyan)); }
+  .stat-label { font-size:10px; letter-spacing:2px; color:var(--text-muted); margin-top:4px; }
+
+  .tabs { display:flex; gap:8px; padding:0 20px 16px; overflow-x:auto; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex-shrink:0; padding:8px 18px; border-radius:20px; font-family:'Orbitron',monospace; font-size:10px; letter-spacing:2px; cursor:pointer; border:1px solid var(--border); color:var(--text-muted); background:transparent; transition:all .3s; -webkit-appearance:none; }
+  .tab.active { background:rgba(0,212,255,0.1); border-color:var(--neon-cyan); color:var(--neon-cyan); }
+
+  .section { padding:0 20px 20px; }
+  .section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .section-title { font-family:'Orbitron',monospace; font-size:11px; font-weight:600; letter-spacing:3px; color:var(--neon-cyan); display:flex; align-items:center; gap:8px; }
+  .section-title::before { content:''; width:12px; height:2px; background:var(--neon-cyan); border-radius:2px; }
+  .count-badge { background:rgba(0,212,255,0.1); border:1px solid rgba(0,212,255,0.3); border-radius:20px; padding:2px 10px; font-family:'Orbitron',monospace; font-size:11px; color:var(--neon-cyan); }
+
+  .req-card { background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:10px; backdrop-filter:blur(20px); animation:cardIn .4s ease both; }
+  @keyframes cardIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+  .req-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .req-id { font-family:'Orbitron',monospace; font-size:13px; font-weight:700; letter-spacing:2px; color:var(--text-primary); }
+  .req-status { font-family:'Orbitron',monospace; font-size:9px; letter-spacing:2px; padding:3px 10px; border-radius:20px; font-weight:600; }
+  .status-pending { color:var(--neon-orange); background:rgba(255,140,0,0.1); border:1px solid rgba(255,140,0,0.3); }
+  .status-approved { color:var(--neon-green); background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.3); }
+  .status-rejected { color:var(--neon-red); background:rgba(255,45,90,0.08); border:1px solid rgba(255,45,90,0.3); }
+  .req-meta { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .meta-chip { font-size:11px; color:var(--text-muted); background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:6px; padding:3px 8px; font-family:'JetBrains Mono',monospace; }
+  .meta-chip span { color:rgba(180,210,255,0.8); }
+  .req-actions { display:flex; gap:8px; }
+  .action-btn { flex:1; padding:10px 8px; border:none; border-radius:10px; font-family:'Orbitron',monospace; font-size:10px; font-weight:600; letter-spacing:2px; cursor:pointer; -webkit-appearance:none; display:flex; align-items:center; justify-content:center; gap:6px; transition:all .2s; }
+  .approve-btn { background:rgba(0,255,136,0.1); border:1px solid rgba(0,255,136,0.4); color:var(--neon-green); }
+  .approve-btn:active { transform:scale(0.96); }
+  .reject-btn { background:rgba(255,45,90,0.08); border:1px solid rgba(255,45,90,0.3); color:var(--neon-red); }
+  .reject-btn:active { transform:scale(0.96); }
+
+  .approved-card { background:var(--bg-card); border:1px solid rgba(0,255,136,0.12); border-radius:14px; padding:14px 16px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; backdrop-filter:blur(20px); }
+  .approved-id { font-family:'Orbitron',monospace; font-size:12px; font-weight:600; letter-spacing:2px; color:var(--text-primary); }
+  .approved-date { font-size:11px; color:var(--text-muted); font-family:'JetBrains Mono',monospace; margin-top:3px; }
+  .revoke-btn { background:rgba(255,45,90,0.08); border:1px solid rgba(255,45,90,0.25); border-radius:8px; padding:6px 12px; font-family:'Orbitron',monospace; font-size:9px; letter-spacing:2px; color:var(--neon-red); cursor:pointer; -webkit-appearance:none; }
+
+  .empty-state { text-align:center; padding:32px 20px; font-size:12px; letter-spacing:2px; color:var(--text-muted); border:1px dashed rgba(0,212,255,0.1); border-radius:14px; }
+  .empty-icon { font-size:28px; margin-bottom:10px; opacity:0.5; }
+
+  .manual-add { background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px; backdrop-filter:blur(20px); }
+  .manual-add-title { font-family:'Orbitron',monospace; font-size:10px; letter-spacing:3px; color:var(--neon-purple); margin-bottom:12px; }
+  .manual-row { display:flex; gap:8px; }
+  .manual-input { flex:1; background:rgba(123,47,255,0.05); border:1px solid rgba(123,47,255,0.2); border-radius:10px; padding:11px 14px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-primary); outline:none; text-transform:uppercase; transition:border-color .3s; -webkit-appearance:none; }
+  .manual-input:focus { border-color:var(--neon-purple); }
+  .manual-input::placeholder { color:rgba(180,180,255,0.3); }
+  .manual-btn { padding:11px 18px; background:linear-gradient(135deg,var(--neon-purple),var(--neon-cyan)); border:none; border-radius:10px; font-family:'Orbitron',monospace; font-size:10px; letter-spacing:2px; color:#fff; cursor:pointer; -webkit-appearance:none; white-space:nowrap; transition:transform .2s; }
+  .manual-btn:active { transform:scale(0.96); }
+
+  .toast-admin { position:fixed; bottom:30px; left:50%; transform:translateX(-50%) translateY(20px); background:rgba(5,15,30,0.95); border:1px solid var(--neon-green); border-radius:30px; padding:10px 24px; font-family:'Orbitron',monospace; font-size:11px; letter-spacing:2px; color:var(--neon-green); z-index:200; opacity:0; transition:all .4s cubic-bezier(0.34,1.56,0.64,1); white-space:nowrap; }
+  .toast-admin.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast-admin.error { border-color:var(--neon-red); color:var(--neon-red); }
+
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; }
+  .scroll-content { padding-bottom:40px; }
+</style>
+</head>
+<body>
+<div class="bg-layer"></div>
+<div class="grid"></div>
+<div class="toast-admin" id="adminToast"></div>
+
+<!-- Login -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-text">NCF ADMIN</div>
+      <div class="login-sub">CONTROL PANEL</div>
+    </div>
+    <input type="text" class="login-field" id="loginUser" placeholder="Admin Username" autocomplete="off">
+    <input type="password" class="login-field" id="loginPass" placeholder="Admin Password">
+    <button class="login-btn" onclick="doLogin()">AUTHENTICATE</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- Main -->
+<div id="mainPanel">
+  <div class="scroll-content">
+    <div class="header">
+      <div class="header-left">
+        <div class="live-dot"></div>
+        <div class="header-logo">NCF ADMIN</div>
+        <div class="header-badge">LIVE</div>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-card" style="--accent-color:var(--neon-orange)">
+        <div class="stat-num" id="statPending">0</div>
+        <div class="stat-label">PENDING</div>
+      </div>
+      <div class="stat-card" style="--accent-color:var(--neon-green)">
+        <div class="stat-num" id="statApproved">0</div>
+        <div class="stat-label">APPROVED</div>
+      </div>
+      <div class="stat-card" style="--accent-color:var(--neon-red)">
+        <div class="stat-num" id="statRejected">0</div>
+        <div class="stat-label">REJECTED</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('pending',this)">PENDING</button>
+      <button class="tab" onclick="switchTab('approved',this)">APPROVED</button>
+      <button class="tab" onclick="switchTab('rejected',this)">REJECTED</button>
+      <button class="tab" onclick="switchTab('manual',this)">MANUAL ADD</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-pending">
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Pending Requests</div>
+          <div class="count-badge" id="pendingCount">0</div>
+        </div>
+        <div id="pendingList"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-approved">
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Approved Devices</div>
+          <div class="count-badge" id="approvedCount">0</div>
+        </div>
+        <div id="approvedList"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-rejected">
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Rejected Devices</div>
+          <div class="count-badge" id="rejectedCount">0</div>
+        </div>
+        <div id="rejectedList"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-manual">
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">Manual Approval</div>
+        </div>
+        <div class="manual-add">
+          <div class="manual-add-title">ADD DEVICE ID DIRECTLY</div>
+          <div class="manual-row">
+            <input type="text" class="manual-input" id="manualDeviceId" placeholder="NCF-XXXXXXXXXXXX">
+            <button class="manual-btn" onclick="manualApprove()">APPROVE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ════════════════════════════════════════════════════════════════
+  // 🔧 FIREBASE CONFIG — User page এর মতো same config
+  // ════════════════════════════════════════════════════════════════
+  const firebaseConfig = {
+    apiKey: "AIzaSyA92WP2F_oNOOnmscx_sjNwINL1XWTtLoc",
+    authDomain: "signallllbottt.firebaseapp.com",
+    projectId: "signallllbottt",
+    storageBucket: "signallllbottt.firebasestorage.app",
+    messagingSenderId: "1004204539865",
+    appId: "1:1004204539865:web:92fe63e261b8a87b27a3c8"
+  };
+  // ════════════════════════════════════════════════════════════════
+
+  // Admin credentials (change করো!)
+  const ADMIN_CREDS = { user: 'ncfadmin', pass: 'NCF@Admin2024!' };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  // ── Login ──
+  function doLogin() {
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value;
+    if (u === ADMIN_CREDS.user && p === ADMIN_CREDS.pass) {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('mainPanel').style.display = 'block';
+      sessionStorage.setItem('ncf_admin', '1');
+      startListeners();
+    } else {
+      const err = document.getElementById('loginErr');
+      err.textContent = '✗ INVALID CREDENTIALS';
+      setTimeout(() => err.textContent = '', 3000);
+    }
+  }
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && document.getElementById('loginScreen').style.display !== 'none') doLogin(); });
+
+  if (sessionStorage.getItem('ncf_admin')) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('mainPanel').style.display = 'block';
+    startListeners();
+  }
+
+  function doLogout() {
+    sessionStorage.removeItem('ncf_admin');
+    location.reload();
+  }
+
+  // ── Real-time Listeners ──
+  function startListeners() {
+    // Listen for all requests (real-time)
+    db.collection('requests').orderBy('createdAt', 'desc').onSnapshot(snap => {
+      const pending = [], rejected = [];
+      snap.forEach(doc => {
+        const d = { id: doc.id, ...doc.data() };
+        if (d.status === 'pending') pending.push(d);
+        else if (d.status === 'rejected') rejected.push(d);
+      });
+      document.getElementById('statPending').textContent = pending.length;
+      document.getElementById('statRejected').textContent = rejected.length;
+      document.getElementById('pendingCount').textContent = pending.length;
+      document.getElementById('rejectedCount').textContent = rejected.length;
+      renderPending(pending);
+      renderRejected(rejected);
+    });
+
+    // Listen for approved devices
+    db.collection('approved').onSnapshot(snap => {
+      const list = [];
+      snap.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
+      document.getElementById('statApproved').textContent = list.length;
+      document.getElementById('approvedCount').textContent = list.length;
+      renderApproved(list);
+    });
+  }
+
+  // ── Render ──
+  function fmtDate(ts) {
+    if (!ts) return 'N/A';
+    try { return ts.toDate().toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
+    catch { return 'N/A'; }
+  }
+
+  function renderPending(list) {
+    const el = document.getElementById('pendingList');
+    if (!list.length) { el.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div>No pending requests</div>`; return; }
+    el.innerHTML = list.map(r => `
+      <div class="req-card">
+        <div class="req-top">
+          <div class="req-id">${r.deviceId}</div>
+          <div class="req-status status-pending">PENDING</div>
+        </div>
+        <div class="req-meta">
+          <div class="meta-chip">Code: <span>${r.accessCode || 'N/A'}</span></div>
+          <div class="meta-chip">Time: <span>${fmtDate(r.createdAt)}</span></div>
+        </div>
+        <div class="req-actions">
+          <button class="action-btn approve-btn" onclick="approveReq('${r.id}','${r.deviceId}')">✓ APPROVE</button>
+          <button class="action-btn reject-btn" onclick="rejectReq('${r.id}')">✗ REJECT</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderApproved(list) {
+    const el = document.getElementById('approvedList');
+    if (!list.length) { el.innerHTML = `<div class="empty-state"><div class="empty-icon">🔓</div>No approved devices</div>`; return; }
+    el.innerHTML = list.map(d => `
+      <div class="approved-card">
+        <div>
+          <div class="approved-id">${d.id}</div>
+          <div class="approved-date">Approved: ${fmtDate(d.approvedAt)}</div>
+        </div>
+        <button class="revoke-btn" onclick="revokeDevice('${d.id}')">REVOKE</button>
+      </div>
+    `).join('');
+  }
+
+  function renderRejected(list) {
+    const el = document.getElementById('rejectedList');
+    if (!list.length) { el.innerHTML = `<div class="empty-state"><div class="empty-icon">🚫</div>No rejected requests</div>`; return; }
+    el.innerHTML = list.map(r => `
+      <div class="req-card">
+        <div class="req-top">
+          <div class="req-id">${r.deviceId}</div>
+          <div class="req-status status-rejected">REJECTED</div>
+        </div>
+        <div class="req-meta">
+          <div class="meta-chip">Time: <span>${fmtDate(r.createdAt)}</span></div>
+        </div>
+        <div class="req-actions">
+          <button class="action-btn approve-btn" onclick="approveReq('${r.id}','${r.deviceId}')">RE-APPROVE</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ── Actions ──
+  async function approveReq(docId, deviceId) {
+    try {
+      const batch = db.batch();
+      // Update request status
+      batch.update(db.collection('requests').doc(docId), { status: 'approved' });
+      // Add to approved collection
+      batch.set(db.collection('approved').doc(deviceId), {
+        active: true,
+        approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        deviceId: deviceId
+      });
+      await batch.commit();
+      showAdminToast('✓ APPROVED: ' + deviceId);
+    } catch(e) { showAdminToast('ERROR: ' + e.message, 'error'); }
+  }
+
+  async function rejectReq(docId) {
+    try {
+      await db.collection('requests').doc(docId).update({ status: 'rejected' });
+      showAdminToast('✗ REJECTED', 'error');
+    } catch(e) { showAdminToast('ERROR: ' + e.message, 'error'); }
+  }
+
+  async function revokeDevice(deviceId) {
+    try {
+      await db.collection('approved').doc(deviceId).update({ active: false });
+      showAdminToast('⊘ REVOKED: ' + deviceId, 'error');
+    } catch(e) { showAdminToast('ERROR: ' + e.message, 'error'); }
+  }
+
+  async function manualApprove() {
+    const id = document.getElementById('manualDeviceId').value.trim().toUpperCase();
+    if (!id) { showAdminToast('Enter a Device ID', 'error'); return; }
+    try {
+      await db.collection('approved').doc(id).set({
+        active: true,
+        approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        deviceId: id,
+        addedBy: 'manual'
+      });
+      document.getElementById('manualDeviceId').value = '';
+      showAdminToast('✓ MANUALLY APPROVED: ' + id);
+    } catch(e) { showAdminToast('ERROR: ' + e.message, 'error'); }
+  }
+
+  // ── Tabs ──
+  function switchTab(name, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
+  }
+
+  // ── Toast ──
+  function showAdminToast(msg, type = '') {
+    const t = document.getElementById('adminToast');
+    t.textContent = msg;
+    t.className = 'toast-admin show' + (type === 'error' ? ' error' : '');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+</script>
+</body>
+</html>
